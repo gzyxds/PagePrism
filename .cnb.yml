@@ -1,0 +1,101 @@
+# CNB 云原生构建
+#
+# 触发条件：推送到 master 分支后自动执行。
+#
+# 流水线顺序：
+#   1. 质量门禁：i18n 检查、OpenAPI 契约与客户端一致性、类型检查、单元测试，
+#      任一项失败都会终止流水线，不会构建或推送镜像；
+#   2. 构建 Docker 镜像（本地临时标签 pageprism-release/pageprism:latest）；
+#   3. 推送腾讯云 CCR：ccr.ccs.tencentyun.com/pageprism/pageprism:latest。
+#
+# 说明：
+# - 只维护 `latest` 一个远端标签，不构建 CNB 制品库镜像；
+# - 镜像不含密钥（.dockerignore 已排除 .env*），构建期不向镜像传入业务密钥；
+# - 腾讯云凭据由 imports 提供，缺失或推送失败时流水线失败；
+# - 质量门禁使用独立 Node 22 容器，确保 CNB 构建机无需预装 Node/pnpm；
+# - 测试固定 TZ=UTC：部分日期/盐值轮换用例依赖 UTC 时区，否则在 UTC+8 环境下会误报失败。
+
+master:
+  push:
+    - services:
+        - docker
+      imports:
+        - https://cnb.cool/cloudcvm/petpick-secrets/-/blob/main/tencent-registry.yml
+      stages:
+        # 质量门禁：任一项失败都会终止流水线，后续不会构建或发布镜像。
+        - name: 质量门禁（Lint / OpenAPI / 类型检查 / 单元测试）
+          script: |
+            set -euo pipefail
+            docker run --rm \
+              -v "${PWD}:/workspace" \
+              -w /workspace \
+              -e CI=true \
+              -e TZ=UTC \
+              -e NEXT_TELEMETRY_DISABLED=1 \
+              -e SKIP_DB_CHECK=1 \
+              -e DATABASE_URL="postgresql://user:pass@localhost:5432/dummy" \
+              -e APP_SECRET="ci-quality-gate-secret" \
+              node:22-bookworm-slim bash -lc '
+                set -euo pipefail
+                npm config set registry https://registry.npmmirror.com
+                npm install -g pnpm@12.3.4
+                pnpm install --frozen-lockfile
+                pnpm generate:db:client
+                pnpm lint:i18n
+                pnpm openapi:generate
+                pnpm openapi:check --explicit
+                pnpm check:api:client
+                pnpm build:packages
+                pnpm exec tsc --noEmit
+                pnpm test
+                pnpm test:packages
+              '
+
+        # 构建镜像：先完成构建，质量门禁已通过；推送失败时不会影响已有 latest 之外的标签
+        # （远端仅维护 latest 一个标签，推送成功后覆盖）。
+        - name: 构建镜像
+          script: |
+            set -euo pipefail
+            TAG=$(git rev-parse --short HEAD)
+            docker build \
+              -t "pageprism-release/pageprism:latest" \
+              .
+            echo "镜像构建完成：pageprism-release/pageprism:latest（${TAG}）"
+
+        # 腾讯云 CCR 发布：只推送 latest 标签。
+        - name: 发布腾讯云 CCR（pageprism:latest）
+          script: |
+            set -euo pipefail
+            : "${TENCENT_REGISTRY_PASSWORD:?缺少 TENCENT_REGISTRY_PASSWORD，无法推送镜像}"
+
+            TENCENT_REGISTRY="ccr.ccs.tencentyun.com"
+            TENCENT_REPOSITORY="pageprism/pageprism"
+            TENCENT_USER="${TENCENT_REGISTRY_USER:-100021932823}"
+            TENCENT_IMAGE="${TENCENT_REGISTRY}/${TENCENT_REPOSITORY}"
+            TAG=$(git rev-parse --short HEAD)
+
+            printf '%s' "${TENCENT_REGISTRY_PASSWORD}" | \
+              docker login "${TENCENT_REGISTRY}" \
+                --username="${TENCENT_USER}" \
+                --password-stdin
+
+            docker tag "pageprism-release/pageprism:latest" "${TENCENT_IMAGE}:latest"
+
+            push_with_retry() {
+              image="$1"
+              attempt=1
+              while [ "${attempt}" -le 3 ]; do
+                if docker push "${image}"; then
+                  return 0
+                fi
+                if [ "${attempt}" -lt 3 ]; then
+                  sleep "$((attempt * 5))"
+                fi
+                attempt=$((attempt + 1))
+              done
+              return 1
+            }
+
+            push_with_retry "${TENCENT_IMAGE}:latest"
+            docker logout "${TENCENT_REGISTRY}" >/dev/null 2>&1 || true
+            echo "腾讯云 CCR 发布完成：${TENCENT_IMAGE}:latest（${TAG}）"
