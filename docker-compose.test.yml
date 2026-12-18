@@ -1,18 +1,18 @@
-# Compose stack for the API integration test suite (`pnpm test:api`).
+# API 集成测试套件（`pnpm test:api`）使用的 Compose 编排文件。
 #
-# This is NOT the deployable stack — see docker-compose.yml for that. Databases
-# run on tmpfs and are discarded on `down`, so every run starts from an empty
-# schema (migrations + the default admin user are applied by the umami image on
-# boot via scripts/start-docker.sh).
+# 这不是可部署的生产环境编排——生产部署请参考 docker-compose.yml。数据库运行在
+# tmpfs（内存文件系统）上，执行 `down` 后数据即被丢弃，因此每次运行都从空库结构
+# 开始（应用启动时会由 umami 镜像通过 scripts/start-docker.sh 执行数据库迁移并创建
+# 默认管理员账号）。
 #
-# Profiles:
+# Profiles（配置组）：
 #   postgres    umami + Postgres              -> pnpm test:api
 #   clickhouse  umami + Postgres + ClickHouse -> pnpm test:api:clickhouse
 #
-# Environment overrides:
-#   UMAMI_TEST_PORT   host port for the app (default 3100, avoids the dev server on 3000)
-#   UMAMI_TEST_IMAGE  image tag to run/build (default umami-test:local)
-#   SKIP_BUILD_GEO    "1" (default) skips the MaxMind download during the image build
+# 环境变量覆盖项：
+#   UMAMI_TEST_PORT   应用映射到宿主机的端口（默认 3100，避免与 3000 端口的开发服务器冲突）
+#   UMAMI_TEST_IMAGE  运行/构建使用的镜像标签（默认 umami-test:local）
+#   SKIP_BUILD_GEO    "1"（默认值）表示构建镜像时跳过 MaxMind 地理位置库下载
 
 x-umami-service: &umami-service
   image: ${UMAMI_TEST_IMAGE:-umami-test:local}
@@ -34,7 +34,7 @@ x-umami-env: &umami-env
   DATABASE_URL: postgresql://umami:umami@db:5432/umami
   APP_SECRET: umami-api-test-secret
   TWO_FACTOR_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-  # Playwright/curl user agents are classified as bots; without this /api/send silently drops events.
+  # Playwright/curl 的 User-Agent 会被识别为机器人；不设置此项时 /api/send 会静默丢弃事件。
   DISABLE_BOT_CHECK: "1"
   DISABLE_TELEMETRY: "1"
   DISABLE_UPDATES: "1"
@@ -64,9 +64,9 @@ services:
         condition: service_healthy
 
   clickhouse:
-    # Pinned to an LTS release. 26.7+ rejects db/clickhouse/schema.sql because
-    # website_event_stats_hourly has dimension columns outside the sorting key
-    # (see allow_dimensions_outside_sorting_key).
+    # 固定使用 LTS 版本。26.7+ 会拒绝执行 db/clickhouse/schema.sql，因为
+    # website_event_stats_hourly 的维度列不在排序键中
+    # （参见 allow_dimensions_outside_sorting_key 设置）。
     image: clickhouse/clickhouse-server:25.8
     profiles: [clickhouse]
     environment:
@@ -80,11 +80,11 @@ services:
     tmpfs:
       - /var/lib/clickhouse
     volumes:
-      # The image runs /docker-entrypoint-initdb.d/*.sql on first start (empty data dir).
+      # 镜像首次启动（数据目录为空）时会自动执行 /docker-entrypoint-initdb.d/*.sql。
       - ./tests/api/docker/clickhouse-init/00-create-db.sql:/docker-entrypoint-initdb.d/00-create-db.sql:ro
       - ./db/clickhouse/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
-      # Healthy only once schema.sql has been applied (session_link is the last table it creates).
+      # 只有 schema.sql 全部执行完成后才视为健康（session_link 是它创建的最后一张表）。
       test:
         [
           "CMD-SHELL",

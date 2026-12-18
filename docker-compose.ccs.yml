@@ -1,0 +1,52 @@
+---
+# PagePrism 腾讯云 CCR 镜像部署编排
+#
+# 镜像来自 CNB 流水线（.cnb.yml）推送的腾讯云容器镜像服务：
+#   ccr.ccs.tencentyun.com/pageprism/pageprism:latest
+#
+# 使用方式：
+#   1. 在服务器上登录腾讯云镜像仓库（首次或凭据过期时需要）：
+#        docker login ccr.ccs.tencentyun.com
+#   2. 在 .env 中配置 APP_SECRET 与 TWO_FACTOR_ENCRYPTION_KEY；
+#   3. 拉取并启动：
+#        docker compose -f docker-compose.ccs.yml pull
+#        docker compose -f docker-compose.ccs.yml up -d
+services:
+  pageprism:
+    image: ccr.ccs.tencentyun.com/pageprism/pageprism:latest
+    container_name: pageprism
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://pageprism:pageprism@db:5432/pageprism
+      # 应用加密密钥，用于签发和校验登录会话、分享链接等令牌；生成命令：openssl rand -hex 32
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET in your .env file}
+      # 双因素认证（2FA）密钥，必填；生成命令：openssl rand -hex 32
+      TWO_FACTOR_ENCRYPTION_KEY: ${TWO_FACTOR_ENCRYPTION_KEY:?Set TWO_FACTOR_ENCRYPTION_KEY in your .env file}
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "curl http://localhost:3000/api/heartbeat"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  db:
+    image: postgres:15-alpine
+    container_name: pageprism-db
+    environment:
+      POSTGRES_DB: pageprism
+      POSTGRES_USER: pageprism
+      POSTGRES_PASSWORD: pageprism
+    volumes:
+      - pageprism-db-data:/var/lib/postgresql/data
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+volumes:
+  pageprism-db-data:
