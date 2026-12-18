@@ -7,7 +7,7 @@ export type Auth = {
 };
 
 /** Password the migration seeds; admin.setup.ts replaces it with umamiUser.password. */
-export const DEFAULT_ADMIN_PASSWORD = 'umami';
+export const DEFAULT_ADMIN_PASSWORD = 'admin123456';
 
 export const umamiUser = {
   username: process.env.UMAMI_USER ?? 'admin',

@@ -37,7 +37,7 @@ DATABASE_URL=postgresql://username:mypassword@localhost:5432/mydb
 APP_SECRET=random-string
 ```
 
-3. 首次启动前初始化数据库与构建产物（会生成 Prisma Client、执行数据库迁移、建表并创建初始账号 **admin / umami**）：
+3. 首次启动前初始化数据库与构建产物（会生成 Prisma Client、执行数据库迁移、建表并创建初始账号 **admin / admin123456**）：
 
 ```bash
 pnpm run build
@@ -99,7 +99,7 @@ postgresql://username:mypassword@localhost:5432/mydb
 pnpm run build
 ```
 
-首次安装时，构建步骤会自动在数据库中创建数据表，并创建一个登录用户，用户名为 **admin**，密码为 **umami**。首次登录后系统会要求你修改密码。
+首次安装时，构建步骤会自动在数据库中创建数据表，并创建一个登录用户，用户名为 **admin**，密码为 **admin123456**。首次登录后系统会要求你修改密码。
 
 ### 启动应用
 
