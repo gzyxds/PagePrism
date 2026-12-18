@@ -1,89 +1,129 @@
-<p align="center">
-  <img src="https://content.umami.is/website/images/umami-logo.png" alt="Umami Logo" width="100">
-</p>
+<h1 align="center">PagePrism</h1>
 
-<h1 align="center">Umami</h1>
-
-<p align="center">
-  <i>Umami is an open-source web and product analytics platform. Understand acquisition, behavior, conversion, and retention with privacy-first analytics — no cookies, self-hosted or in the cloud.</i>
-</p>
-
-<p align="center">
-  <a href="https://github.com/umami-software/umami/releases"><img src="https://img.shields.io/github/release/umami-software/umami.svg" alt="GitHub Release" /></a>
-  <a href="https://github.com/umami-software/umami/blob/master/LICENSE"><img src="https://img.shields.io/github/license/umami-software/umami.svg" alt="MIT License" /></a>
-  <a href="https://github.com/umami-software/umami/actions"><img src="https://img.shields.io/github/actions/workflow/status/umami-software/umami/ci.yml" alt="Build Status" /></a>
-  <a href="https://cloud.umami.is/share/LGazGOecbDtaIwDr/umami.is" style="text-decoration: none;"><img src="https://img.shields.io/badge/Try%20Demo%20Now-Click%20Here-brightgreen" alt="Umami Demo" /></a>
+<p align="center">  
+  *PagePrism 是一个开源的网站与产品分析平台，帮助你洞察用户获取、行为路径、转化与留存。隐私优先，不使用 Cookie，支持自托管或云端部署。*  
 </p>
 
 ---
 
-## 🚀 Getting Started
+## 🚀 快速开始
 
-A detailed getting started guide can be found at [umami.is/docs](https://umami.is/docs/).
+详细的入门指南请参考 [umami.is/docs](https://umami.is/docs/)。
 
 ---
 
-## 🛠 Installing from Source
+## 💻 本地开发
 
-### Requirements
+### 环境要求
 
-- A server with Node.js version 20.19+ (22 LTS recommended).
-- A PostgreSQL database version v12.14+.
+- Node.js 20.19+（推荐 22 LTS）
+- PostgreSQL v12.14+
+- pnpm 12.3.4
 
-### Get the source code and install packages
+### 启动步骤
+
+1. 安装依赖：
 
 ```bash
-git clone https://github.com/umami-software/umami.git
-cd umami
 pnpm install
 ```
 
-### Configure Umami
-
-Create an `.env` file with the following:
+2. 在项目根目录创建 `.env` 文件，至少配置以下变量：
 
 ```bash
-DATABASE_URL=connection-url
-APP_SECRET=random-string  # generate with: openssl rand -hex 32
+# PostgreSQL 数据库连接地址
+DATABASE_URL=postgresql://username:mypassword@localhost:5432/mydb
+# 应用加密密钥，生成命令：openssl rand -hex 32
+APP_SECRET=random-string
 ```
 
-The connection URL format:
-
-```bash
-postgresql://username:mypassword@localhost:5432/mydb
-```
-
-### Build the Application
+3. 首次启动前初始化数据库与构建产物（会生成 Prisma Client、执行数据库迁移、建表并创建初始账号 **admin / umami**）：
 
 ```bash
 pnpm run build
 ```
 
-The build step will create tables in your database if you are installing for the first time. It will also create a login user with username **admin** and password **umami**. You will be required to change this password after signing in.
+4. 启动本地开发服务器（支持热更新，默认地址 `http://localhost:3000`）：
 
-### Start the Application
+```bash
+pnpm run dev
+```
+
+### 常用命令说明
+
+| 命令 | 实际执行 | 用途 |
+|---|---|---|
+| `pnpm run dev` | `dotenv run -q -- next dev --turbo` | 本地开发调试，支持热更新 |
+| `pnpm run build` | 环境检查、数据库迁移与 Prisma Client 生成、tracker/recorder/geo/openapi/子包构建、`next build` | 生产构建，首次运行同时完成数据库初始化 |
+| `pnpm run start` | `next start` | 启动生产服务，需先执行 `pnpm run build` |
+
+> 注意：`pnpm run start` 启动的是生产构建产物，不能用于本地开发；日常开发请使用 `pnpm run dev`。
+
+---
+
+## 🛠 从源码安装
+
+### 环境要求
+
+- 一台安装 Node.js 20.19+ 的服务器（推荐使用 22 LTS）。
+- PostgreSQL 数据库 v12.14 及以上版本。
+
+### 获取源码并安装依赖
+
+```bash
+git clone https://github.com/gzyxds/PagePrism.git
+cd PagePrism
+pnpm install
+```
+
+### 配置项目
+
+创建 `.env` 文件并填入以下内容：
+
+```bash
+# PostgreSQL 数据库连接地址，用于存储站点、用户、团队等业务数据以及采集到的分析事件
+DATABASE_URL=connection-url
+# 应用加密密钥，用于签发和校验登录会话、分享链接等令牌；生成命令：openssl rand -hex 32
+APP_SECRET=random-string
+```
+
+连接地址格式如下：
+
+```bash
+postgresql://username:mypassword@localhost:5432/mydb
+```
+
+### 构建应用
+
+```bash
+pnpm run build
+```
+
+首次安装时，构建步骤会自动在数据库中创建数据表，并创建一个登录用户，用户名为 **admin**，密码为 **umami**。首次登录后系统会要求你修改密码。
+
+### 启动应用
 
 ```bash
 pnpm run start
 ```
 
-By default, this will launch the application on `http://localhost:3000`. You will need to either [proxy](https://docs.nginx.com/nginx/admin-guide/web-server/reverse-proxy/) requests from your web server or change the [port](https://nextjs.org/docs/api-reference/cli#production) to serve the application directly.
+默认情况下，应用会在 `http://localhost:3000` 启动。你需要通过 Web 服务器（如 Nginx）配置[反向代理](https://docs.nginx.com/nginx/admin-guide/web-server/reverse-proxy/)转发请求，或者修改[端口](https://nextjs.org/docs/api-reference/cli#production)让应用直接对外提供服务。
 
-To bind to the `HOSTNAME` and `PORT` set in your `.env` file, start with `pnpm run start:env` instead.
+如需绑定 `.env` 文件中配置的 `HOSTNAME` 和 `PORT`，请使用 `pnpm run start:env` 启动。
 
 ---
 
-## 🐳 Installing with Docker
+## 🐳 使用 Docker 安装
 
-Umami provides Docker images as well as a Docker compose file for easy deployment.
+PagePrism 提供 Docker 镜像和 Docker Compose 文件，便于快速部署。
 
-Docker image:
+Docker 镜像：
 
 ```bash
 docker pull docker.umami.is/umami-software/umami:latest
 ```
 
-Docker compose (Runs Umami with a PostgreSQL database):
+Docker Compose（同时运行应用与 PostgreSQL 数据库）：
 
 ```bash
 docker compose up -d
@@ -91,9 +131,9 @@ docker compose up -d
 
 ---
 
-## 🔄 Getting Updates
+## 🔄 更新版本
 
-To get the latest features, simply do a pull, install any new dependencies, and rebuild:
+如需获取最新功能，只需拉取代码、安装新依赖并重新构建：
 
 ```bash
 git pull
@@ -101,7 +141,7 @@ pnpm install
 pnpm build
 ```
 
-To update the Docker image, simply pull the new images and rebuild:
+如需更新 Docker 镜像，拉取新镜像并重建容器：
 
 ```bash
 docker compose pull
@@ -110,26 +150,4 @@ docker compose up --force-recreate -d
 
 ---
 
-## 🛟 Support
-
-<p align="center">
-  <a href="https://github.com/umami-software/umami"><img src="https://img.shields.io/badge/GitHub--blue?style=social&logo=github" alt="GitHub" /></a>
-  <a href="https://twitter.com/umami_software"><img src="https://img.shields.io/badge/Twitter--blue?style=social&logo=twitter" alt="Twitter" /></a>
-  <a href="https://linkedin.com/company/umami-software"><img src="https://img.shields.io/badge/LinkedIn--blue?style=social&logo=linkedin" alt="LinkedIn" /></a>
-  <a href="https://umami.is/discord"><img src="https://img.shields.io/badge/Discord--blue?style=social&logo=discord" alt="Discord" /></a>
-</p>
-
-[release-shield]: https://img.shields.io/github/release/umami-software/umami.svg
-[releases-url]: https://github.com/umami-software/umami/releases
-[license-shield]: https://img.shields.io/github/license/umami-software/umami.svg
-[license-url]: https://github.com/umami-software/umami/blob/master/LICENSE
-[build-shield]: https://img.shields.io/github/actions/workflow/status/umami-software/umami/ci.yml
-[build-url]: https://github.com/umami-software/umami/actions
-[github-shield]: https://img.shields.io/badge/GitHub--blue?style=social&logo=github
-[github-url]: https://github.com/umami-software/umami
-[twitter-shield]: https://img.shields.io/badge/Twitter--blue?style=social&logo=twitter
-[twitter-url]: https://twitter.com/umami_software
-[linkedin-shield]: https://img.shields.io/badge/LinkedIn--blue?style=social&logo=linkedin
-[linkedin-url]: https://linkedin.com/company/umami-software
-[discord-shield]: https://img.shields.io/badge/Discord--blue?style=social&logo=discord
-[discord-url]: https://discord.com/invite/4dz4zcXYrQ
+##
